@@ -19,10 +19,12 @@ const printChanges = (changes) => {
 exports.printChanges = printChanges;
 const showStatus = async ({ gitRoot }) => {
     const cwd = gitRoot;
-    const branch = await (0, git_1.getBranch)(cwd);
-    const sync = await (0, git_1.getAheadBehind)(cwd);
-    const changes = await (0, git_1.getChanges)(cwd);
-    const lastCommit = await (0, run_1.run)('git', ['log', '-1', '--format=%h %s (%an, %ar)'], cwd);
+    const [branch, sync, changes, lastCommit] = await Promise.all([
+        (0, git_1.getBranch)(cwd),
+        (0, git_1.getAheadBehind)(cwd),
+        (0, git_1.getChanges)(cwd),
+        (0, run_1.run)('git', ['log', '-1', '--format=%h %s (%an, %ar)'], cwd)
+    ]);
     console.log(`\nBranch: ${chalk_1.default.cyan(branch ?? 'detached HEAD')}`);
     console.log(`Remote: ${sync ? `${sync.ahead} to push, ${sync.behind} to pull (as of the last fetch)` : 'no upstream branch'}`);
     console.log(`Last commit: ${lastCommit.code === 0 ? lastCommit.stdout.trim() : 'none'}`);
@@ -64,8 +66,8 @@ const pull = async ({ gitRoot }) => {
 exports.pull = pull;
 const switchBranch = async ({ gitRoot }) => {
     const cwd = gitRoot;
-    const current = await (0, git_1.getBranch)(cwd);
-    const others = (await (0, git_1.getLocalBranches)(cwd)).filter(branch => branch !== current);
+    const [current, branches] = await Promise.all([(0, git_1.getBranch)(cwd), (0, git_1.getLocalBranches)(cwd)]);
+    const others = branches.filter(branch => branch !== current);
     const { target } = await inquirer_1.default.prompt([
         {
             type: 'select',

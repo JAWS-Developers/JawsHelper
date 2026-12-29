@@ -1,39 +1,5 @@
-import path from 'path';
 import chalk from 'chalk';
-import ora from 'ora';
 import { run, runInteractive } from './run';
-
-/** Check if Git is installed */
-export const checkGitInstalled = async (): Promise<boolean> => {
-    const spinner = ora(chalk.yellow('Checking if Git is installed...')).start();
-    const { code } = await run('git', ['--version']);
-    if (code === 0) spinner.succeed('Git is installed');
-    else spinner.fail('Git is not installed or not found in PATH');
-    return code === 0;
-};
-
-/** Check if Git has a user name, needed to create commits */
-export const checkGitLogin = async (cwd: string): Promise<boolean> => {
-    const spinner = ora(chalk.yellow('Checking the Git user...')).start();
-    const { stdout } = await run('git', ['config', '--get', 'user.name'], cwd);
-    const name = stdout.trim();
-    if (name) spinner.succeed(`Git user: ${name}`);
-    else spinner.fail('Git user not configured (run: git config --global user.name "Your Name")');
-    return name !== '';
-};
-
-/** Get the root of the Git repository that contains cwd */
-export const getGitRoot = async (cwd: string): Promise<string | null> => {
-    const spinner = ora(chalk.yellow('Checking for Git repository...')).start();
-    const { code, stdout } = await run('git', ['rev-parse', '--show-toplevel'], cwd);
-    const root = stdout.replace(/\r?\n$/, '');
-    if (code !== 0 || !root) {
-        spinner.warn('Git repository not found');
-        return null;
-    }
-    spinner.succeed(`Git repository found (${root})`);
-    return path.resolve(root);
-};
 
 /** Current branch, or null when HEAD is detached */
 export const getBranch = async (cwd: string): Promise<string | null> => {

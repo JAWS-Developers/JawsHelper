@@ -1,7 +1,9 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.runInteractive = exports.run = void 0;
+exports.runInteractive = exports.run = exports.COMMAND_NOT_FOUND = void 0;
 const child_process_1 = require("child_process");
+/** Exit code reported when the command does not exist, as shells do */
+exports.COMMAND_NOT_FOUND = 127;
 const isWindows = process.platform === 'win32';
 /**
  * On Windows npm is a .cmd file, which Node can only start through a shell.
@@ -18,7 +20,8 @@ const needsShell = (command, args) => {
 /** Run a command and collect its output. Never rejects because of a non-zero exit code. */
 const run = (command, args, cwd = process.cwd()) => new Promise((resolve) => {
     (0, child_process_1.execFile)(command, args, { cwd, shell: needsShell(command, args), maxBuffer: 64 * 1024 * 1024 }, (error, stdout, stderr) => {
-        const code = !error ? 0 : typeof error.code === 'number' ? error.code : 1;
+        const code = !error ? 0 : typeof error.code === 'number' ? error.code
+            : error.code === 'ENOENT' ? exports.COMMAND_NOT_FOUND : 1;
         resolve({ code, stdout, stderr: stderr || (error ? error.message : '') });
     });
 });

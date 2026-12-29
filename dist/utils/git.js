@@ -3,47 +3,9 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
     return (mod && mod.__esModule) ? mod : { "default": mod };
 };
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.push = exports.commitAll = exports.getAheadBehind = exports.getChanges = exports.getLocalBranches = exports.getBranch = exports.getGitRoot = exports.checkGitLogin = exports.checkGitInstalled = void 0;
-const path_1 = __importDefault(require("path"));
+exports.push = exports.commitAll = exports.getAheadBehind = exports.getChanges = exports.getLocalBranches = exports.getBranch = void 0;
 const chalk_1 = __importDefault(require("chalk"));
-const ora_1 = __importDefault(require("ora"));
 const run_1 = require("./run");
-/** Check if Git is installed */
-const checkGitInstalled = async () => {
-    const spinner = (0, ora_1.default)(chalk_1.default.yellow('Checking if Git is installed...')).start();
-    const { code } = await (0, run_1.run)('git', ['--version']);
-    if (code === 0)
-        spinner.succeed('Git is installed');
-    else
-        spinner.fail('Git is not installed or not found in PATH');
-    return code === 0;
-};
-exports.checkGitInstalled = checkGitInstalled;
-/** Check if Git has a user name, needed to create commits */
-const checkGitLogin = async (cwd) => {
-    const spinner = (0, ora_1.default)(chalk_1.default.yellow('Checking the Git user...')).start();
-    const { stdout } = await (0, run_1.run)('git', ['config', '--get', 'user.name'], cwd);
-    const name = stdout.trim();
-    if (name)
-        spinner.succeed(`Git user: ${name}`);
-    else
-        spinner.fail('Git user not configured (run: git config --global user.name "Your Name")');
-    return name !== '';
-};
-exports.checkGitLogin = checkGitLogin;
-/** Get the root of the Git repository that contains cwd */
-const getGitRoot = async (cwd) => {
-    const spinner = (0, ora_1.default)(chalk_1.default.yellow('Checking for Git repository...')).start();
-    const { code, stdout } = await (0, run_1.run)('git', ['rev-parse', '--show-toplevel'], cwd);
-    const root = stdout.replace(/\r?\n$/, '');
-    if (code !== 0 || !root) {
-        spinner.warn('Git repository not found');
-        return null;
-    }
-    spinner.succeed(`Git repository found (${root})`);
-    return path_1.default.resolve(root);
-};
-exports.getGitRoot = getGitRoot;
 /** Current branch, or null when HEAD is detached */
 const getBranch = async (cwd) => {
     const { code, stdout } = await (0, run_1.run)('git', ['symbolic-ref', '--quiet', '--short', 'HEAD'], cwd);

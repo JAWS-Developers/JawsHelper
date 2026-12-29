@@ -37,6 +37,10 @@ jaws-helper --version
 jaws-helper --help
 ```
 
+### Nuove versioni
+
+A ogni avvio il tool chiede a npm se esiste una versione più recente e, se c'è, mostra il comando per aggiornare. Il controllo avviene in background: il menu non aspetta la risposta e offline tutto funziona normalmente. Per disattivarlo imposta la variabile d'ambiente `NO_UPDATE_NOTIFIER=1`.
+
 ## ✨ Funzionalità
 
 | Azione | Richiede | Cosa fa |
