@@ -19,6 +19,9 @@ if (args.includes("--help") || args.includes("-h")) {
 
 Usage: jaws-helper [option]
 
+Run it inside a Git repository or an npm project: it works on the current folder,
+whether it is installed globally or in the project.
+
 Options:
   -h, --help     Show this help message
   -v, --version  Show the installed version`);
@@ -48,13 +51,14 @@ process.on('uncaughtException', (error) => {
         throw error;
     }
 });
-(0, project_1.AnalyzeFolder)().then(({ isGitConfigured, isNodeProject, isUserLoggedIn }) => {
-    const isFullyConfigured = isGitConfigured && isNodeProject && isUserLoggedIn;
-    if (isFullyConfigured) {
+const main = async () => {
+    const context = await (0, project_1.analyzeFolder)();
+    if (context.gitRoot && context.projectRoot && context.hasGitUser) {
         console.log(chalk_1.default.cyanBright("All systems operational! ✅"));
     }
     else {
-        console.log(chalk_1.default.yellowBright("⚠️  Limited features available (Git clone only)"));
+        console.log(chalk_1.default.yellowBright("⚠️  Some features are hidden: they need a Git repository with a configured user and/or an npm project"));
     }
-    inquirer_1.FirstActions.printInquirer(isFullyConfigured);
-});
+    await inquirer_1.FirstActions.printInquirer(context);
+};
+main();

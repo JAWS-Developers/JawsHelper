@@ -1,9 +1,14 @@
 "use strict";
+var __importDefault = (this && this.__importDefault) || function (mod) {
+    return (mod && mod.__esModule) ? mod : { "default": mod };
+};
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.writeCopy = void 0;
-const fs = require('fs');
-const writeCopy = () => {
-    const licenseContent = `
+const fs_1 = __importDefault(require("fs"));
+const path_1 = __importDefault(require("path"));
+const chalk_1 = __importDefault(require("chalk"));
+const inquirer_1 = __importDefault(require("inquirer"));
+const licenseContent = `
 # Copyright and Proprietary License - JAWS Developers
 
 Copyright (&copy;) JAWS Developers. All rights reserved.
@@ -34,7 +39,22 @@ This license is governed by the laws of Switzerland, and any disputes arising fr
 
 For obtaining a commercial license, information regarding the contract, or any other inquiries, please contact JAWS Developers at info@jawsdevelopers.ch or visit our website at jawsdevelopers.ch.
 `;
-    // Creazione del file LICENSE.md
-    fs.writeFileSync("./LICENSE.md", licenseContent, 'utf8');
+/** Write LICENSE.md in the project folder, asking before replacing an existing one */
+const writeCopy = async ({ projectRoot }) => {
+    const file = path_1.default.join(projectRoot, 'LICENSE.md');
+    if (fs_1.default.existsSync(file)) {
+        const { overwrite } = await inquirer_1.default.prompt([
+            {
+                type: 'confirm',
+                name: 'overwrite',
+                message: chalk_1.default.yellowBright(`${file} already exists. Replace it?`),
+                default: false
+            }
+        ]);
+        if (!overwrite)
+            return;
+    }
+    fs_1.default.writeFileSync(file, licenseContent, 'utf8');
+    console.log(chalk_1.default.green(`✔ ${file} written`));
 };
 exports.writeCopy = writeCopy;

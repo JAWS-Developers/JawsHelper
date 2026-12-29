@@ -2,7 +2,7 @@
 
 import chalk from "chalk";
 import { FirstActions } from "./inquirer";
-import { AnalyzeFolder } from "./utils/project";
+import { analyzeFolder } from "./utils/project";
 import { cancelByUser } from "./utils/helper";
 
 const { version } = require("../package.json") as { version: string };
@@ -17,6 +17,9 @@ if (args.includes("--help") || args.includes("-h")) {
   console.log(`JAWS Helper v${version}
 
 Usage: jaws-helper [option]
+
+Run it inside a Git repository or an npm project: it works on the current folder,
+whether it is installed globally or in the project.
 
 Options:
   -h, --help     Show this help message
@@ -55,15 +58,16 @@ process.on('uncaughtException', (error) => {
   }
 });
 
-AnalyzeFolder().then(({ isGitConfigured, isNodeProject, isUserLoggedIn }) => {
-  const isFullyConfigured: boolean = isGitConfigured && isNodeProject && isUserLoggedIn;
-  
-  if (isFullyConfigured) {
+const main = async () => {
+  const context = await analyzeFolder();
+
+  if (context.gitRoot && context.projectRoot && context.hasGitUser) {
     console.log(chalk.cyanBright("All systems operational! ✅"));
   } else {
-    console.log(chalk.yellowBright("⚠️  Limited features available (Git clone only)"));
+    console.log(chalk.yellowBright("⚠️  Some features are hidden: they need a Git repository with a configured user and/or an npm project"));
   }
 
-  FirstActions.printInquirer(isFullyConfigured);
-})
+  await FirstActions.printInquirer(context);
+};
 
+main();

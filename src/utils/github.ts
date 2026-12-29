@@ -71,7 +71,7 @@ const promptForToken = async (): Promise<string | null> => {
 
     const { authMethod } = await inquirer.prompt([
         {
-            type: 'list',
+            type: 'select',
             name: 'authMethod',
             message: chalk.greenBright('How would you like to authenticate?'),
             choices: [
