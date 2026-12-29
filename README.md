@@ -18,7 +18,9 @@ Oppure come dipendenza di sviluppo del progetto:
 npm install --save-dev jaws-helper
 ```
 
-Per pubblicare automaticamente su npm a ogni push su `master`, configura nel repository il secret `NPM_TOKEN` con accesso di pubblicazione per l'organizzazione. La workflow pubblica solo versioni non ancora presenti su npm, quindi aggiorna `version` in `package.json` per ogni release.
+## 📤 Pubblicazione su npm
+
+A ogni push su `master` la workflow `publish.yml` esegue i test e pubblica su npm la versione scritta in `package.json`. Se quella versione è già su npm non pubblica nulla, quindi per una nuova release basta aggiornare `version` (per esempio con "Create new release"). Non servono token: l'accesso avviene tramite il trusted publisher configurato su npmjs.com.
 
 ## 🚀 Utilizzo
 
