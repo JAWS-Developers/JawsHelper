@@ -3,49 +3,63 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
     return (mod && mod.__esModule) ? mod : { "default": mod };
 };
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.createNewRelease = void 0;
+exports.createNewRelease = exports.setVersion = exports.buildReleaseMessage = void 0;
+const chalk_1 = __importDefault(require("chalk"));
 const semver_1 = __importDefault(require("semver"));
-const ora_1 = __importDefault(require("ora"));
-const child_process_1 = require("child_process");
-const inquirer_1 = require("../inquirer");
+const prompts_1 = require("../prompts");
+const git_1 = require("./git");
+const gitActions_1 = require("./gitActions");
+const project_1 = require("./project");
+const run_1 = require("./run");
+const buildReleaseMessage = (version, message, jiraTasks) => {
+    const tasks = jiraTasks.trim();
+    return `${tasks ? `${tasks} | ` : ''}${version} - ${message.trim()}`;
+};
+exports.buildReleaseMessage = buildReleaseMessage;
+/** Update the version in package.json and in the lockfile, without creating a tag */
+const setVersion = async (projectRoot, version) => {
+    const { code, stderr } = await (0, run_1.run)('npm', ['version', version, '--no-git-tag-version'], projectRoot);
+    if (code !== 0)
+        throw new Error(stderr.trim());
+};
+exports.setVersion = setVersion;
 // Funzione principale che gestisce la release
-const createNewRelease = async () => {
-    const currentVersion = require(process.env.NODE_ENV == "development" ? '../../package.json' : '../../../../package.json').version;
-    const releaseType = (await inquirer_1.ReleaseManager.askReleaseType()).releaseType;
-    const jiraTasks = (await inquirer_1.ReleaseManager.getJiraTasks()).jira;
+const createNewRelease = async ({ projectRoot }) => {
+    const cwd = projectRoot;
+    const currentVersion = (0, project_1.readPackageJson)(cwd).version;
+    const { releaseType } = await prompts_1.ReleaseManager.askReleaseType();
     const newVersion = semver_1.default.inc(currentVersion, releaseType);
-    const commitMessagePrefix = (await inquirer_1.ReleaseManager.askCommitMessage()).commitMessage;
-    const fullCommitMessage = `${jiraTasks == "" ? "" : jiraTasks + " | "}${newVersion} - ${commitMessagePrefix}`;
-    console.log("\nSummary:");
+    if (!newVersion) {
+        console.error(chalk_1.default.red(`Invalid version in package.json: ${currentVersion}`));
+        return;
+    }
+    const { jira } = await prompts_1.ReleaseManager.getJiraTasks();
+    const { commitMessage } = await prompts_1.ReleaseManager.askCommitMessage();
+    const fullCommitMessage = (0, exports.buildReleaseMessage)(newVersion, commitMessage, jira);
+    const changes = await (0, git_1.getChanges)(cwd);
+    console.log('\nSummary:');
     console.log(`- Current Version: ${currentVersion}`);
     console.log(`- New Version: ${newVersion}`);
-    console.log(`- Commit Message: ${fullCommitMessage}\n`);
-    inquirer_1.ReleaseManager.confirmUpdate(newVersion, currentVersion).then(data => {
-        if (!data.confirm)
-            return;
-        const versionSpinner = (0, ora_1.default)('Updating version...').start();
-        (0, child_process_1.exec)(`npm version ${newVersion} --no-git-tag-version`, (err, stdout, stderr) => {
-            if (err) {
-                versionSpinner.fail(`Error updating version: ${err.message}`);
-                return;
-            }
-            versionSpinner.succeed(`Version updated to: ${newVersion}`);
-            // Esegui il commit
-            (0, child_process_1.exec)(`git add . && git commit -m "${fullCommitMessage}"`, (err, stdout, stderr) => {
-                if (err) {
-                    return;
-                }
-                // Esegui il push
-                const pushSpinner = (0, ora_1.default)('Pushing changes to GitHub...').start();
-                (0, child_process_1.exec)('git push', (err, stdout, stderr) => {
-                    if (err) {
-                        pushSpinner.fail(`Error during push: ${err.message}`);
-                        return;
-                    }
-                    pushSpinner.succeed('Changes pushed successfully');
-                });
-            });
-        });
-    });
+    console.log(`- Commit Message: ${fullCommitMessage}`);
+    if (changes.length > 0) {
+        console.log(chalk_1.default.yellow(`- ${changes.length} changed files will be included in the release commit:`));
+        (0, gitActions_1.printChanges)(changes);
+    }
+    console.log();
+    if (!(await prompts_1.ReleaseManager.confirmUpdate(newVersion, currentVersion)).confirm)
+        return;
+    try {
+        await (0, exports.setVersion)(cwd, newVersion);
+    }
+    catch (error) {
+        console.error(chalk_1.default.red(`Error updating version: ${error.message}`));
+        return;
+    }
+    console.log(chalk_1.default.green(`✔ Version updated to: ${newVersion}`));
+    if (!await (0, git_1.commitAll)(cwd, fullCommitMessage)) {
+        console.error(chalk_1.default.red(`Commit failed: package.json is already at ${newVersion}, but nothing was pushed.`));
+        return;
+    }
+    await (0, git_1.push)(cwd);
 };
 exports.createNewRelease = createNewRelease;
