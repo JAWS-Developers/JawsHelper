@@ -6,6 +6,9 @@ export interface RunResult {
     stderr: string;
 }
 
+/** Exit code reported when the command does not exist, as shells do */
+export const COMMAND_NOT_FOUND = 127;
+
 const isWindows = process.platform === 'win32';
 
 /**
@@ -27,7 +30,8 @@ export const run = (command: string, args: string[], cwd: string = process.cwd()
             args,
             { cwd, shell: needsShell(command, args), maxBuffer: 64 * 1024 * 1024 },
             (error, stdout, stderr) => {
-                const code = !error ? 0 : typeof error.code === 'number' ? error.code : 1;
+                const code = !error ? 0 : typeof error.code === 'number' ? error.code
+                    : (error as NodeJS.ErrnoException).code === 'ENOENT' ? COMMAND_NOT_FOUND : 1;
                 resolve({ code, stdout, stderr: stderr || (error ? error.message : '') });
             }
         );

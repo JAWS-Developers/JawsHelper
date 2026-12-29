@@ -1,8 +1,6 @@
 import fs from 'fs';
 import path from 'path';
-import chalk from 'chalk';
-import ora from 'ora';
-import { checkGitInstalled, checkGitLogin, getGitRoot } from './git';
+import { COMMAND_NOT_FOUND, run } from './run';
 
 export interface PackageJson {
     name: string;
@@ -47,30 +45,48 @@ export const findPackageDir = (startDir: string, gitRoot: string | null): string
     }
 };
 
-const checkPackageJson = (cwd: string, gitRoot: string | null): string | null => {
-    const spinner = ora(chalk.yellow('Checking for package.json...')).start();
-    const dir = findPackageDir(cwd, gitRoot);
-    if (!dir) {
-        spinner.warn('package.json not found');
-        return null;
-    }
-    try {
-        const { name, version } = readPackageJson(dir);
-        spinner.succeed(`npm project found: ${name}@${version} (${dir})`);
-        return dir;
-    } catch (error: any) {
-        spinner.fail(`Invalid package.json in ${dir}: ${error.message}`);
-        return null;
-    }
-};
+export interface FolderAnalysis {
+    context: ProjectContext;
+    /** What to tell the user about the folder */
+    messages: { ok: boolean; text: string }[];
+}
 
 /** Analyze the folder where the command was launched, wherever jaws-helper is installed. */
-export const analyzeFolder = async (startDir: string = process.cwd()): Promise<ProjectContext> => {
+export const analyzeFolder = async (startDir: string = process.cwd()): Promise<FolderAnalysis> => {
     // Git reports real paths, so symlinks must be resolved before comparing them
     const cwd = fs.realpathSync.native(startDir);
-    const isGitInstalled = await checkGitInstalled();
-    const gitRoot = isGitInstalled ? await getGitRoot(cwd) : null;
-    const hasGitUser = gitRoot ? await checkGitLogin(gitRoot) : false;
-    const projectRoot = checkPackageJson(cwd, gitRoot);
-    return { cwd, gitRoot, projectRoot, hasGitUser };
+    const messages: FolderAnalysis['messages'] = [];
+    const [root, user] = await Promise.all([
+        run('git', ['rev-parse', '--show-toplevel'], cwd),
+        run('git', ['config', '--get', 'user.name'], cwd)
+    ]);
+
+    const gitRoot = root.code === 0 && root.stdout.trim() ? path.resolve(root.stdout.replace(/\r?\n$/, '')) : null;
+    const hasGitUser = gitRoot !== null && user.stdout.trim() !== '';
+    if (gitRoot) {
+        messages.push({ ok: true, text: `Git repository found (${gitRoot})` });
+        messages.push(hasGitUser
+            ? { ok: true, text: `Git user: ${user.stdout.trim()}` }
+            : { ok: false, text: 'Git user not configured (run: git config --global user.name "Your Name")' });
+    } else {
+        messages.push({
+            ok: false,
+            text: root.code === COMMAND_NOT_FOUND ? 'Git is not installed or not found in PATH' : 'Git repository not found'
+        });
+    }
+
+    let projectRoot = findPackageDir(cwd, gitRoot);
+    if (projectRoot) {
+        try {
+            const { name, version } = readPackageJson(projectRoot);
+            messages.push({ ok: true, text: `npm project found: ${name}@${version} (${projectRoot})` });
+        } catch (error: any) {
+            messages.push({ ok: false, text: `Invalid package.json in ${projectRoot}: ${error.message}` });
+            projectRoot = null;
+        }
+    } else {
+        messages.push({ ok: false, text: 'package.json not found' });
+    }
+
+    return { context: { cwd, gitRoot, projectRoot, hasGitUser }, messages };
 };

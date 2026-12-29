@@ -6,9 +6,7 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.analyzeFolder = exports.findPackageDir = exports.readPackageJson = void 0;
 const fs_1 = __importDefault(require("fs"));
 const path_1 = __importDefault(require("path"));
-const chalk_1 = __importDefault(require("chalk"));
-const ora_1 = __importDefault(require("ora"));
-const git_1 = require("./git");
+const run_1 = require("./run");
 /** Read and validate the package.json of a folder. */
 const readPackageJson = (dir) => {
     const content = JSON.parse(fs_1.default.readFileSync(path_1.default.join(dir, 'package.json'), 'utf8'));
@@ -36,31 +34,43 @@ const findPackageDir = (startDir, gitRoot) => {
     }
 };
 exports.findPackageDir = findPackageDir;
-const checkPackageJson = (cwd, gitRoot) => {
-    const spinner = (0, ora_1.default)(chalk_1.default.yellow('Checking for package.json...')).start();
-    const dir = (0, exports.findPackageDir)(cwd, gitRoot);
-    if (!dir) {
-        spinner.warn('package.json not found');
-        return null;
-    }
-    try {
-        const { name, version } = (0, exports.readPackageJson)(dir);
-        spinner.succeed(`npm project found: ${name}@${version} (${dir})`);
-        return dir;
-    }
-    catch (error) {
-        spinner.fail(`Invalid package.json in ${dir}: ${error.message}`);
-        return null;
-    }
-};
 /** Analyze the folder where the command was launched, wherever jaws-helper is installed. */
 const analyzeFolder = async (startDir = process.cwd()) => {
     // Git reports real paths, so symlinks must be resolved before comparing them
     const cwd = fs_1.default.realpathSync.native(startDir);
-    const isGitInstalled = await (0, git_1.checkGitInstalled)();
-    const gitRoot = isGitInstalled ? await (0, git_1.getGitRoot)(cwd) : null;
-    const hasGitUser = gitRoot ? await (0, git_1.checkGitLogin)(gitRoot) : false;
-    const projectRoot = checkPackageJson(cwd, gitRoot);
-    return { cwd, gitRoot, projectRoot, hasGitUser };
+    const messages = [];
+    const [root, user] = await Promise.all([
+        (0, run_1.run)('git', ['rev-parse', '--show-toplevel'], cwd),
+        (0, run_1.run)('git', ['config', '--get', 'user.name'], cwd)
+    ]);
+    const gitRoot = root.code === 0 && root.stdout.trim() ? path_1.default.resolve(root.stdout.replace(/\r?\n$/, '')) : null;
+    const hasGitUser = gitRoot !== null && user.stdout.trim() !== '';
+    if (gitRoot) {
+        messages.push({ ok: true, text: `Git repository found (${gitRoot})` });
+        messages.push(hasGitUser
+            ? { ok: true, text: `Git user: ${user.stdout.trim()}` }
+            : { ok: false, text: 'Git user not configured (run: git config --global user.name "Your Name")' });
+    }
+    else {
+        messages.push({
+            ok: false,
+            text: root.code === run_1.COMMAND_NOT_FOUND ? 'Git is not installed or not found in PATH' : 'Git repository not found'
+        });
+    }
+    let projectRoot = (0, exports.findPackageDir)(cwd, gitRoot);
+    if (projectRoot) {
+        try {
+            const { name, version } = (0, exports.readPackageJson)(projectRoot);
+            messages.push({ ok: true, text: `npm project found: ${name}@${version} (${projectRoot})` });
+        }
+        catch (error) {
+            messages.push({ ok: false, text: `Invalid package.json in ${projectRoot}: ${error.message}` });
+            projectRoot = null;
+        }
+    }
+    else {
+        messages.push({ ok: false, text: 'package.json not found' });
+    }
+    return { context: { cwd, gitRoot, projectRoot, hasGitUser }, messages };
 };
 exports.analyzeFolder = analyzeFolder;
