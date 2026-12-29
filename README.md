@@ -4,20 +4,30 @@ Uno strumento utile per semplificare lo sviluppo di progetti con JAWS Developers
 
 ## 📦 Installazione
 
-Per installare **JAWS Helpers** come dipendenza di sviluppo nel tuo progetto, esegui il seguente comando:
+Richiede Node.js 22.13 o superiore.
+
+Installazione globale (consigliata), per usarlo in qualsiasi repository senza aggiungerlo al progetto:
 
 ```bash
-npm install --save-dev @jaws-developers/jaws-helper
+npm install --global jaws-helper
+```
+
+Oppure come dipendenza di sviluppo del progetto:
+
+```bash
+npm install --save-dev jaws-helper
 ```
 
 Per pubblicare automaticamente su npm a ogni push su `master`, configura nel repository il secret `NPM_TOKEN` con accesso di pubblicazione per l'organizzazione. La workflow pubblica solo versioni non ancora presenti su npm, quindi aggiorna `version` in `package.json` per ogni release.
 
 ## 🚀 Utilizzo
 
-Esegui il comando:
+Esegui il comando nella cartella del progetto:
 ```bash
 jaws-helper
 ```
+
+Il tool analizza la cartella **da cui viene avviato**: cerca il repository Git e il `package.json` più vicino, risalendo fino alla radice del repository. Il menu mostra solo le azioni disponibili in quella cartella.
 
 Per visualizzare la versione installata o la guida rapida:
 ```bash
@@ -26,6 +36,20 @@ jaws-helper --help
 ```
 
 ## ✨ Funzionalità
+
+| Azione | Richiede | Cosa fa |
+| --- | --- | --- |
+| Git status | repository Git | Branch, commit da inviare o ricevere e file modificati |
+| Git commit & push | repository Git e utente Git | Mostra i file, chiede il messaggio e fa commit e push (imposta l'upstream al primo push) |
+| Git pull | repository Git | Aggiorna il branch, solo in fast-forward |
+| Switch or create branch | repository Git | Cambia branch o ne crea uno nuovo |
+| Git clone | - | Clona un repository GitHub |
+| Create new release | repository Git, utente Git e progetto npm | Aggiorna la versione, fa commit e push |
+| Run npm script | progetto npm | Esegue uno script del `package.json` |
+| Check outdated dependencies | progetto npm | Elenca le dipendenze da aggiornare |
+| Security audit | progetto npm | Esegue `npm audit` |
+| Verify node_modules | progetto npm | Controlla `node_modules` e le dipendenze inutilizzate o mancanti |
+| Write copyright | progetto npm | Scrive `LICENSE.md`, chiedendo conferma se esiste già |
 
 ### 🔐 Git Clone
 Clona repository GitHub (pubblici e privati) con due modalità:
@@ -57,7 +81,14 @@ Clona repository GitHub (pubblici e privati) con due modalità:
 Crea una nuova release del progetto con gestione automatica della versione.
 
 ### ©️ Write copyright
-Aggiunge l'header di copyright ai file del progetto.
+Scrive il file `LICENSE.md` nella cartella del progetto.
 
 ### 📝 Verify node_modules
 Verifica e gestisce le dipendenze del progetto.
+
+## 🧪 Sviluppo
+
+```bash
+npm ci
+npm test
+```

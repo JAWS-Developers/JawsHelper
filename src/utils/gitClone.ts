@@ -1,12 +1,7 @@
 import chalk from 'chalk';
 import inquirer from 'inquirer';
-import ora from 'ora';
-import { exec } from 'child_process';
-import { promisify } from 'util';
 import { authenticateGitHub, getAllRepositories } from './github';
-import { FirstActions } from '../inquirer';
-
-const execPromise = promisify(exec);
+import { runInteractive } from './run';
 
 interface Repository {
     name: string;
@@ -38,7 +33,7 @@ const formatRepoChoice = (repo: Repository): string => {
 const selectCloneMethod = async (): Promise<string> => {
     const { method } = await inquirer.prompt([
         {
-            type: 'list',
+            type: 'select',
             name: 'method',
             message: chalk.yellowBright('Select clone method:'),
             choices: [
@@ -75,17 +70,7 @@ const selectDestination = async (repoName: string): Promise<string> => {
  */
 const cloneRepository = async (repo: Repository, method: string, destination: string): Promise<boolean> => {
     const cloneUrl = method === 'https' ? repo.clone_url : repo.ssh_url;
-    const spinner = ora(chalk.yellow(`Cloning ${repo.full_name}...`)).start();
-    
-    try {
-        await execPromise(`git clone ${cloneUrl} ${destination}`);
-        spinner.succeed(chalk.green(`Successfully cloned ${repo.full_name} to ${destination}`));
-        return true;
-    } catch (error: any) {
-        spinner.fail(chalk.red(`Failed to clone repository`));
-        console.error(chalk.red(error.message));
-        return false;
-    }
+    return cloneFromUrl(cloneUrl, destination);
 };
 
 /**
@@ -95,18 +80,14 @@ const cloneRepository = async (repo: Repository, method: string, destination: st
  * @returns {Promise<boolean>}
  */
 const cloneFromUrl = async (url: string, destination: string): Promise<boolean> => {
-    const spinner = ora(chalk.yellow(`Cloning repository...`)).start();
-    
-    try {
-        await execPromise(`git clone ${url} ${destination}`);
-        spinner.succeed(chalk.green(`Successfully cloned repository to ${destination}`));
-        return true;
-    } catch (error: any) {
-        spinner.fail(chalk.red(`Failed to clone repository`));
-        console.error(chalk.red(error.message));
-        return false;
-    }
+    const cloned = await runInteractive('git', ['clone', '--', url, destination]);
+    if (!cloned) console.error(chalk.red('Failed to clone repository'));
+    return cloned;
 };
+
+/** Default folder name for a repository URL (HTTPS or SSH) */
+export const repoNameFromUrl = (url: string): string =>
+    url.trim().replace(/\/+$/, '').split(/[/:]/).pop()!.replace(/\.git$/, '');
 
 /**
  * Handle manual URL clone flow
@@ -125,7 +106,7 @@ const manualCloneFlow = async (): Promise<void> => {
                 const httpsPattern = /^https:\/\/[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}(\/.*)?$/;
                 const sshPattern = /^git@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}:.*$/;
                 
-                if (!httpsPattern.test(input) && !sshPattern.test(input)) {
+                if (!httpsPattern.test(input.trim()) && !sshPattern.test(input.trim())) {
                     return 'Please enter a valid Git URL (HTTPS or SSH format)';
                 }
                 return true;
@@ -134,9 +115,7 @@ const manualCloneFlow = async (): Promise<void> => {
     ]);
 
     // Extract repo name from URL for default destination
-    const urlParts = repoUrl.trim().split('/');
-    const repoNameWithGit = urlParts[urlParts.length - 1];
-    const repoName = repoNameWithGit.replace('.git', '');
+    const repoName = repoNameFromUrl(repoUrl);
 
     const { destination } = await inquirer.prompt([
         {
@@ -158,7 +137,6 @@ const manualCloneFlow = async (): Promise<void> => {
 
     if (!confirm) {
         console.log(chalk.yellow('Clone cancelled.'));
-        FirstActions.printInquirer();
         return;
     }
 
@@ -167,8 +145,6 @@ const manualCloneFlow = async (): Promise<void> => {
     if (success) {
         console.log(chalk.green.bold('\n✅ Repository cloned successfully!\n'));
     }
-
-    FirstActions.printInquirer();
 };
 
 /**
@@ -180,7 +156,7 @@ export const gitCloneFlow = async (): Promise<void> => {
     // Ask user to choose between authenticated browsing or manual URL
     const { cloneMethod } = await inquirer.prompt([
         {
-            type: 'list',
+            type: 'select',
             name: 'cloneMethod',
             message: chalk.cyanBright('How would you like to clone a repository?'),
             choices: [
@@ -192,7 +168,6 @@ export const gitCloneFlow = async (): Promise<void> => {
     ]);
 
     if (cloneMethod === 'back') {
-        FirstActions.printInquirer();
         return;
     }
 
@@ -206,7 +181,6 @@ export const gitCloneFlow = async (): Promise<void> => {
     
     if (!octokit) {
         console.log(chalk.red('Authentication failed. Returning to main menu...'));
-        FirstActions.printInquirer();
         return;
     }
     
@@ -215,7 +189,6 @@ export const gitCloneFlow = async (): Promise<void> => {
     
     if (repositories.length === 0) {
         console.log(chalk.yellow('No repositories found.'));
-        FirstActions.printInquirer();
         return;
     }
     
@@ -241,7 +214,7 @@ export const gitCloneFlow = async (): Promise<void> => {
     // Prompt user to select repository
     const { selectedRepo } = await inquirer.prompt([
         {
-            type: 'list',
+            type: 'select',
             name: 'selectedRepo',
             message: chalk.cyanBright(`Select a repository to clone (${repositories.length} repositories):`),
             choices: choices,
@@ -251,7 +224,6 @@ export const gitCloneFlow = async (): Promise<void> => {
     
     // If user selected back, return to main menu
     if (!selectedRepo) {
-        FirstActions.printInquirer();
         return;
     }
     
@@ -273,7 +245,6 @@ export const gitCloneFlow = async (): Promise<void> => {
     
     if (!confirm) {
         console.log(chalk.yellow('Clone cancelled.'));
-        FirstActions.printInquirer();
         return;
     }
     
@@ -284,6 +255,4 @@ export const gitCloneFlow = async (): Promise<void> => {
         console.log(chalk.green.bold('\n✅ Repository cloned successfully!\n'));
     }
     
-    // Return to main menu
-    FirstActions.printInquirer();
 };

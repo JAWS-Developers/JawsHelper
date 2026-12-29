@@ -1,9 +1,10 @@
-import { log } from "console";
+import fs from 'fs';
+import path from 'path';
+import chalk from 'chalk';
+import inquirer from 'inquirer';
+import { ProjectContext } from './project';
 
-const fs = require('fs');
-
-export const writeCopy = () => {
-    const licenseContent = `
+const licenseContent = `
 # Copyright and Proprietary License - JAWS Developers
 
 Copyright (&copy;) JAWS Developers. All rights reserved.
@@ -35,7 +36,20 @@ This license is governed by the laws of Switzerland, and any disputes arising fr
 For obtaining a commercial license, information regarding the contract, or any other inquiries, please contact JAWS Developers at info@jawsdevelopers.ch or visit our website at jawsdevelopers.ch.
 `;
 
-    // Creazione del file LICENSE.md
-    fs.writeFileSync("./LICENSE.md", licenseContent, 'utf8');
-}
-
+/** Write LICENSE.md in the project folder, asking before replacing an existing one */
+export const writeCopy = async ({ projectRoot }: ProjectContext): Promise<void> => {
+    const file = path.join(projectRoot!, 'LICENSE.md');
+    if (fs.existsSync(file)) {
+        const { overwrite } = await inquirer.prompt([
+            {
+                type: 'confirm',
+                name: 'overwrite',
+                message: chalk.yellowBright(`${file} already exists. Replace it?`),
+                default: false
+            }
+        ]);
+        if (!overwrite) return;
+    }
+    fs.writeFileSync(file, licenseContent, 'utf8');
+    console.log(chalk.green(`✔ ${file} written`));
+};

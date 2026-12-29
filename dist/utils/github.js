@@ -74,7 +74,7 @@ const promptForToken = async () => {
     console.log(chalk_1.default.cyan('Choose your authentication method:\n'));
     const { authMethod } = await inquirer_1.default.prompt([
         {
-            type: 'list',
+            type: 'select',
             name: 'authMethod',
             message: chalk_1.default.greenBright('How would you like to authenticate?'),
             choices: [
